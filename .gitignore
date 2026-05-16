@@ -1,0 +1,56 @@
+# Python
+__pycache__/
+*.py[cod]
+*.pyo
+*.pyd
+.Python
+*.egg-info/
+dist/
+build/
+*.egg
+.eggs/
+
+# Virtual environments
+venv/
+.venv/
+env/
+.env
+.env.local
+
+# Keep .env.example
+!.env.example
+
+# Data outputs (keep folders, ignore generated files)
+data/raw/*.csv
+data/raw/*.json
+data/raw/*.pcap
+data/raw/*.pcapng
+data/processed/*.csv
+data/processed/*.json
+data/reports/*.html
+data/reports/*.png
+
+# Logs
+*.log
+logs/
+
+# Docker
+.dockerignore
+
+# IDE
+.idea/
+.vscode/
+*.swp
+*.swo
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Pytest
+.pytest_cache/
+htmlcov/
+.coverage
+
+# MyPy
+.mypy_cache/

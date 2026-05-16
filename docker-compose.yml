@@ -1,0 +1,91 @@
+version: "3.9"
+
+# ── Networks ──────────────────────────────────────────────────────────────────
+networks:
+  profiler-net:
+    driver: bridge
+
+# ── Volumes ───────────────────────────────────────────────────────────────────
+volumes:
+  profiler-data:
+
+# ── Services ──────────────────────────────────────────────────────────────────
+services:
+
+  # --------------------------------------------------------------------------
+  # 1. FastAPI inference server
+  # --------------------------------------------------------------------------
+  server:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: profiler-server
+    ports:
+      - "8000:8000"
+    env_file:
+      - .env
+    volumes:
+      - ./data:/app/data         # share data dir so other services can read logs
+    networks:
+      - profiler-net
+    healthcheck:
+      test: ["CMD", "python", "-c",
+             "import urllib.request; urllib.request.urlopen('http://localhost:8000/health')"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 15s
+    restart: unless-stopped
+
+  # --------------------------------------------------------------------------
+  # 2. Traffic simulator (one-shot — exit after finishing)
+  # --------------------------------------------------------------------------
+  simulator:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: profiler-simulator
+    depends_on:
+      server:
+        condition: service_healthy
+    env_file:
+      - .env
+    environment:
+      - TARGET_URL=http://server:8000
+    volumes:
+      - ./data:/app/data
+    networks:
+      - profiler-net
+    command: >
+      python -m simulator.traffic_simulator
+        --mode ${TRAFFIC_MODE:-normal}
+        --clients ${NUM_CLIENTS:-20}
+        --rpc ${REQUESTS_PER_CLIENT:-10}
+        --url http://server:8000
+    profiles:
+      - simulate
+
+  # --------------------------------------------------------------------------
+  # 3. Analysis + report (one-shot)
+  # --------------------------------------------------------------------------
+  analysis:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: profiler-analysis
+    depends_on:
+      - server
+    env_file:
+      - .env
+    volumes:
+      - ./data:/app/data
+    networks:
+      - profiler-net
+    command: >
+      sh -c "
+        python -m analysis.analyze_logs --run-id latest &&
+        python -m analysis.anomaly_detection --run-id latest &&
+        python -m analysis.report_generator --run-id latest
+      "
+    profiles:
+      - analyze

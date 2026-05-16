@@ -1,0 +1,133 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AI Inference Network Profiler — Live Dashboard</title>
+  <link rel="stylesheet" href="/static/style.css" />
+  <script src="https://cdn.plot.ly/plotly-2.35.2.min.js"></script>
+</head>
+<body>
+  <header>
+    <h1>AI Inference Network Profiler</h1>
+    <span class="uptime">Uptime: {{ "%.1f"|format(uptime) }}s</span>
+    <button onclick="location.reload()">Refresh</button>
+  </header>
+
+  <section class="kpi-grid">
+    <div class="kpi">
+      <span class="kpi-label">Total Requests</span>
+      <span class="kpi-value">{{ metrics.total_requests }}</span>
+    </div>
+    <div class="kpi">
+      <span class="kpi-label">Avg Latency</span>
+      <span class="kpi-value">{{ "%.1f"|format(metrics.avg_latency_ms) }} ms</span>
+    </div>
+    <div class="kpi">
+      <span class="kpi-label">P95 Latency</span>
+      <span class="kpi-value">{{ "%.1f"|format(metrics.p95_latency_ms) }} ms</span>
+    </div>
+    <div class="kpi">
+      <span class="kpi-label">Error Rate</span>
+      <span class="kpi-value {% if metrics.error_rate > 0.05 %}alert{% endif %}">
+        {{ "%.1f"|format(metrics.error_rate * 100) }}%
+      </span>
+    </div>
+    <div class="kpi">
+      <span class="kpi-label">Req / sec</span>
+      <span class="kpi-value">{{ "%.2f"|format(metrics.requests_per_second) }}</span>
+    </div>
+    <div class="kpi">
+      <span class="kpi-label">Failures</span>
+      <span class="kpi-value {% if metrics.failed_requests > 0 %}alert{% endif %}">
+        {{ metrics.failed_requests }}
+      </span>
+    </div>
+  </section>
+
+  <section class="chart-row">
+    <div id="latency-chart" class="chart"></div>
+    <div id="status-chart" class="chart"></div>
+  </section>
+
+  <section class="log-table-section">
+    <h2>Recent Requests (last {{ logs|length }})</h2>
+    <div class="table-scroll">
+      <table>
+        <thead>
+          <tr>
+            <th>Time</th>
+            <th>Client</th>
+            <th>Route</th>
+            <th>Status</th>
+            <th>Latency (ms)</th>
+            <th>Req Bytes</th>
+            <th>Resp Bytes</th>
+            <th>Error</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for row in logs | reverse %}
+          <tr class="{{ 'row-error' if row.status_code >= 400 else '' }}">
+            <td>{{ "%.3f"|format(row.ts) }}</td>
+            <td>{{ row.client_id }}</td>
+            <td>{{ row.route }}</td>
+            <td>{{ row.status_code }}</td>
+            <td>{{ "%.1f"|format(row.latency_ms) }}</td>
+            <td>{{ row.request_bytes }}</td>
+            <td>{{ row.response_bytes }}</td>
+            <td>{{ row.error or '' }}</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <script>
+    const logs = {{ logs | tojson }};
+
+    // ── Latency over time ──────────────────────────────────────────────────
+    const times = logs.map(r => new Date(r.ts * 1000).toISOString());
+    const latencies = logs.map(r => r.latency_ms);
+
+    Plotly.newPlot('latency-chart', [{
+      x: times, y: latencies,
+      type: 'scatter', mode: 'lines+markers',
+      name: 'Latency (ms)',
+      line: { color: '#4f8ef7', width: 1.5 },
+      marker: { size: 4 }
+    }], {
+      title: 'Request Latency Over Time',
+      xaxis: { title: 'Time' },
+      yaxis: { title: 'Latency (ms)' },
+      paper_bgcolor: '#1e1e2e',
+      plot_bgcolor: '#1e1e2e',
+      font: { color: '#cdd6f4' }
+    }, { responsive: true });
+
+    // ── Status code distribution ───────────────────────────────────────────
+    const statusCounts = {};
+    logs.forEach(r => {
+      const s = String(r.status_code);
+      statusCounts[s] = (statusCounts[s] || 0) + 1;
+    });
+
+    Plotly.newPlot('status-chart', [{
+      labels: Object.keys(statusCounts),
+      values: Object.values(statusCounts),
+      type: 'pie',
+      hole: 0.4,
+      marker: {
+        colors: Object.keys(statusCounts).map(s =>
+          s.startsWith('2') ? '#a6e3a1' : s.startsWith('4') ? '#f38ba8' : '#fab387'
+        )
+      }
+    }], {
+      title: 'Status Code Distribution',
+      paper_bgcolor: '#1e1e2e',
+      font: { color: '#cdd6f4' }
+    }, { responsive: true });
+  </script>
+</body>
+</html>
