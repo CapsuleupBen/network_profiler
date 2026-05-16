@@ -10,7 +10,6 @@ from __future__ import annotations
 
 import shutil
 import subprocess
-import sys
 import time
 from pathlib import Path
 
@@ -43,7 +42,7 @@ def capture_with_tshark(
     ]
     print(f"[capture] Running: {' '.join(cmd)}")
     try:
-        result = subprocess.run(cmd, timeout=duration + 10, check=True)
+        subprocess.run(cmd, timeout=duration + 10, check=True)
     except subprocess.CalledProcessError as exc:
         print(f"[capture] tshark exited with code {exc.returncode}")
         raise
@@ -87,7 +86,7 @@ def extract_fields_tshark(pcap_path: Path, output_csv: Path) -> Path:
 
     print(f"[capture] Extracting fields from {pcap_path} …")
     with open(output_csv, "w", encoding="utf-8") as fout:
-        result = subprocess.run(cmd, stdout=fout, check=True)
+        subprocess.run(cmd, stdout=fout, check=True)
 
     print(f"[capture] Fields saved -> {output_csv}")
     return output_csv

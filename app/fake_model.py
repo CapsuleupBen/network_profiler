@@ -5,9 +5,7 @@ from __future__ import annotations
 
 import asyncio
 import random
-import time
 import uuid
-
 
 _RESPONSES = [
     "The transformer architecture uses self-attention mechanisms to capture long-range dependencies.",

@@ -2,11 +2,9 @@
 from __future__ import annotations
 
 import json
-import os
 import threading
 import time
 from pathlib import Path
-from typing import Optional
 
 LOG_PATH = Path("data/raw/server_logs.jsonl")
 LOG_PATH.parent.mkdir(parents=True, exist_ok=True)
@@ -29,8 +27,8 @@ def log_request(
     latency_ms: float,
     request_bytes: int,
     response_bytes: int,
-    error: Optional[str] = None,
-    extra: Optional[dict] = None,
+    error: str | None = None,
+    extra: dict | None = None,
 ) -> None:
     record = {
         "ts": time.time(),

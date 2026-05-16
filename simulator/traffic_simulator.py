@@ -11,13 +11,11 @@ from __future__ import annotations
 import asyncio
 import csv
 import json
-import os
 import random
 import time
 import uuid
 from dataclasses import asdict, dataclass
 from pathlib import Path
-from typing import Optional
 
 import aiohttp
 import typer
@@ -47,9 +45,9 @@ class RequestRecord:
     request_bytes: int
     response_bytes: int
     is_bad_request: bool
-    error: Optional[str]
-    prompt_tokens: Optional[int]
-    completion_tokens: Optional[int]
+    error: str | None
+    prompt_tokens: int | None
+    completion_tokens: int | None
 
 
 # ---------------------------------------------------------------------------
@@ -83,9 +81,9 @@ async def simulate_client(
             ts_sent = time.time()
             status_code = -1
             resp_bytes = 0
-            error_str: Optional[str] = None
-            prompt_tokens: Optional[int] = None
-            completion_tokens: Optional[int] = None
+            error_str: str | None = None
+            prompt_tokens: int | None = None
+            completion_tokens: int | None = None
 
             try:
                 async with session.post(
@@ -106,7 +104,7 @@ async def simulate_client(
                             pass
                     else:
                         error_str = resp_text[:200]
-            except asyncio.TimeoutError:
+            except TimeoutError:
                 status_code = -1
                 error_str = "timeout"
             except aiohttp.ClientError as exc:

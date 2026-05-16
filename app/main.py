@@ -1,14 +1,12 @@
 """FastAPI inference server — entry point."""
 from __future__ import annotations
 
-import sys
 import time
 import uuid
 from contextlib import asynccontextmanager
-from typing import Optional
 
 import uvicorn
-from fastapi import FastAPI, HTTPException, Request, status
+from fastapi import FastAPI, HTTPException, Request
 from fastapi.responses import HTMLResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
@@ -109,7 +107,7 @@ async def logs(limit: int = 100):
 async def infer(request: Request, payload: InferenceRequest):
     t0 = time.perf_counter()
     req_id = str(uuid.uuid4())
-    error_msg: Optional[str] = None
+    error_msg: str | None = None
     status_code = 200
 
     try:
@@ -129,7 +127,7 @@ async def infer(request: Request, payload: InferenceRequest):
             response_bytes=0,
             error=error_msg,
         )
-        raise HTTPException(status_code=500, detail=error_msg)
+        raise HTTPException(status_code=500, detail=error_msg) from exc
 
     latency_ms = (time.perf_counter() - t0) * 1000
     response_obj = InferenceResponse(

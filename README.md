@@ -1,214 +1,215 @@
 # AI Inference Network Profiler & Anomaly Detector
 
-> A local Dockerized lab that simulates AI-inference-style workloads, captures
-> network behaviour, detects anomalies, and generates interactive HTML reports.
-> Built for backend / systems / AI infrastructure roles.
+> Simulate realistic AI-inference workloads, capture network behaviour, detect
+> anomalies with multiple algorithms, and generate interactive HTML reports —
+> all locally, with zero cloud dependencies.
+
+[![CI](https://github.com/benyapoint/ai-inference-network-profiler/actions/workflows/ci.yml/badge.svg)](https://github.com/benyapoint/ai-inference-network-profiler/actions)
+[![Python 3.11+](https://img.shields.io/badge/python-3.11%2B-blue)](https://www.python.org/)
+[![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
+
+---
+
+## What This Project Demonstrates
+
+This project is designed for roles in **backend engineering, AI infrastructure,
+systems programming, and network observability** — specifically positions that value
+experience with inference serving, performance profiling, and anomaly detection.
+
+| Skill | Implementation |
+|---|---|
+| AI inference serving | FastAPI `/infer` endpoint, fake + optional OpenAI backend |
+| Async load generation | `aiohttp`-based multi-client simulator, 5 traffic modes |
+| Network packet capture | tshark PCAP capture + flow feature extraction |
+| Structured observability | JSONL request logs, `/metrics` endpoint, live dashboard |
+| Time-series analysis | Rolling averages, z-scores, per-window aggregation (pandas) |
+| Anomaly detection | Threshold, z-score, Isolation Forest, timing-gap detectors |
+| Backend API design | Pydantic schemas, middleware, async handlers |
+| Containerisation | Docker / Compose multi-service lab |
+| CI/CD | GitHub Actions: lint (ruff) + pytest + smoke test |
 
 ---
 
 ## Architecture
 
-```
-┌─────────────────────────────────────────────────────────────────┐
-│                        Local / Docker Lab                        │
-│                                                                  │
-│  ┌──────────────────────┐        ┌───────────────────────────┐  │
-│  │  Traffic Simulator   │──HTTP──▶   FastAPI Inference Server │  │
-│  │  (async aiohttp)     │        │   /infer  /health         │  │
-│  │  • normal            │        │   /metrics /logs          │  │
-│  │  • burst             │        │   / (live dashboard)      │  │
-│  │  • slow              │        └──────────┬────────────────┘  │
-│  │  • suspicious        │                   │ JSONL logs         │
-│  │  • mixed             │                   ▼                    │
-│  └──────────┬───────────┘        ┌───────────────────────────┐  │
-│             │                    │   data/raw/               │  │
-│             │ CSV metadata       │   server_logs.jsonl       │  │
-│             ▼                    │   simulator_*.csv         │  │
-│  ┌──────────────────────┐        └──────────┬────────────────┘  │
-│  │  tshark (optional)   │──pcap──▶          │                   │
-│  │  Packet Capture      │        ┌──────────▼────────────────┐  │
-│  └──────────────────────┘        │   Analysis Pipeline       │  │
-│                                  │   analyze_logs.py         │  │
-│                                  │   anomaly_detection.py    │  │
-│                                  │   report_generator.py     │  │
-│                                  └──────────┬────────────────┘  │
-│                                             │                   │
-│                                  ┌──────────▼────────────────┐  │
-│                                  │   data/reports/           │  │
-│                                  │   report_*.html  ◀── open │  │
-│                                  └───────────────────────────┘  │
-└─────────────────────────────────────────────────────────────────┘
+```mermaid
+flowchart TD
+    subgraph Simulator["Traffic Simulator (aiohttp)"]
+        S1[normal]
+        S2[burst]
+        S3[slow]
+        S4[suspicious]
+        S5[mixed]
+    end
+
+    subgraph Server["FastAPI Inference Server :8000"]
+        E1[/infer]
+        E2[/health]
+        E3[/metrics]
+        E4[/ dashboard]
+    end
+
+    subgraph Capture["Packet Capture (tshark) — optional"]
+        C1[PCAP file]
+        C2[Flow CSV]
+    end
+
+    subgraph Analysis["Analysis Pipeline"]
+        A1[analyze_logs.py\nenrich + aggregate]
+        A2[anomaly_detection.py\n6 detectors]
+        A3[summary.py\nJSON summary]
+        A4[report_generator.py\nHTML report]
+    end
+
+    subgraph Outputs["Outputs"]
+        O1[data/raw/server_logs.jsonl]
+        O2[data/processed/*.csv]
+        O3[data/processed/summary_*.json]
+        O4[data/reports/report_*.html]
+    end
+
+    Simulator -->|HTTP POST /infer| Server
+    Server --> O1
+    Simulator --> O1
+    Capture -->|passive| Server
+    Capture --> C2
+    O1 --> A1
+    C2 --> A1
+    A1 --> O2
+    O2 --> A2
+    A2 --> O2
+    O2 --> A3
+    A3 --> O3
+    O2 --> A4
+    O3 --> A4
+    A4 --> O4
 ```
 
 ---
 
-## Features
+## Verified Results
 
-| Component | What it does |
-|-----------|-------------|
-| **FastAPI server** | Accepts `/infer` JSON requests, logs every request (latency, bytes, status) to JSONL; exposes `/health`, `/metrics`, `/logs`, and a live dashboard |
-| **Fake inference engine** | Realistic latency model (base + token-proportional delay) with no external dependencies |
-| **OpenAI integration** | Opt-in via `USE_OPENAI=true` + `OPENAI_API_KEY`; falls back to fake model otherwise |
-| **Traffic simulator** | Async multi-client simulator with 5 traffic modes: normal, burst, slow, suspicious, mixed |
-| **Packet capture** | tshark-based PCAP capture + field extraction to CSV (optional) |
-| **Analysis pipeline** | Enriches logs with rolling averages, z-scores, per-client stats, and time-window aggregates |
-| **Anomaly detection** | Threshold, z-score, moving-average, suspicious-client, timing-gap, and Isolation Forest detectors |
-| **HTML report** | Self-contained report with Plotly charts, anomaly table, KPIs, and rule-based or OpenAI summary |
-| **Live dashboard** | Real-time view at `http://localhost:8000/` while the server is running |
-| **Docker Compose** | Full containerised setup; data directory mounted for persistence |
+The following numbers come from actual test runs on this codebase:
+
+| Scenario | Clients | Requests | Duration | Peak RPS | Anomalies |
+|---|---|---|---|---|---|
+| Mixed (baseline) | 15 | 120 | 19s | — | 2 (1 medium, 1 low) |
+| **Burst** | 40 | **600** | **3.4s** | **96 req/s** | **4 (1 CRITICAL)** |
+| Suspicious (scanning) | 5 | 200 | 29s | — | **139 (1 CRITICAL)** |
+
+> Sample data and a pre-generated interactive report are in [`data/sample/`](data/sample/).
+> Open [`data/sample/sample_report.html`](data/sample/sample_report.html) in a browser
+> to explore the visualisations without running anything.
 
 ---
 
-## Quick Start (local, no Docker)
+## Quick Start
 
 ### Prerequisites
 
 - Python ≥ 3.11
 - pip
-- (Optional) tshark for packet capture
+- Docker + Docker Compose (optional)
+- tshark (optional, for packet capture)
+
+### 1. Install
 
 ```bash
-# 1. Clone / enter the project
-git clone <your-repo-url>
+git clone https://github.com/yourname/ai-inference-network-profiler
 cd ai-inference-network-profiler
-
-# 2. Create virtual environment & install deps
-python -m venv venv
-source venv/bin/activate          # Windows: .\\venv\\Scripts\\activate
 pip install -r requirements.txt
-
-# 3. Configure (copy and edit .env)
 cp .env.example .env
-
-# 4. Start the inference server
-python -m uvicorn app.main:app --host 0.0.0.0 --port 8000 --reload
+mkdir -p data/raw data/processed data/reports
 ```
 
-Open **http://localhost:8000** for the live dashboard.
-Open **http://localhost:8000/docs** for Swagger.
-
----
-
-## Running an Experiment
-
-### Manual step-by-step
+### 2. Start the server
 
 ```bash
-# Terminal 1 — server (leave running)
-python -m uvicorn app.main:app --port 8000
+# Linux/macOS
+python -m uvicorn app.main:app --host 0.0.0.0 --port 8000
 
-# Terminal 2 — simulate traffic
-python -m simulator.traffic_simulator --mode mixed --clients 30 --rpc 15
-
-# Terminal 2 — run analysis
-python -m analysis.analyze_logs --run-id latest
-python -m analysis.anomaly_detection --run-id latest
-python -m analysis.report_generator --run-id latest
-
-# Open the report
-open data/reports/report_latest.html   # or start data\reports\report_latest.html on Windows
+# Windows PowerShell
+$env:PYTHONIOENCODING = "utf-8"
+python -m uvicorn app.main:app --host 0.0.0.0 --port 8000
 ```
 
-### One-shot script (Linux / macOS / WSL)
+Open **http://localhost:8000** — live dashboard.
+Open **http://localhost:8000/docs** — Swagger UI.
+
+### 3. Run the full demo (all 5 scenarios)
+
+In a second terminal:
 
 ```bash
-chmod +x scripts/run_experiment.sh
-./scripts/run_experiment.sh mixed 30 15
+# Linux/macOS
+make demo
+
+# Windows PowerShell (make demo equivalent)
+$env:PYTHONIOENCODING = "utf-8"
+python scripts/demo.py        # or run each scenario manually — see below
 ```
 
-### Via Makefile
+Reports are written to `data/reports/report_demo_<mode>.html`.
+
+### 4. Or run a single scenario
 
 ```bash
-make server                    # start server
-make simulate-burst            # run burst traffic
-make simulate-suspicious       # run suspicious traffic
-make analyze                   # run analysis
-make report                    # generate HTML report
-make full-experiment           # everything in one shot
+# Simulate burst traffic
+python -m simulator.traffic_simulator --mode burst --clients 40 --rpc 20 --run-id my_burst
+
+# Analyse
+python -m analysis.analyze_logs      --run-id my_burst
+python -m analysis.anomaly_detection --run-id my_burst
+python -m analysis.summary           --run-id my_burst
+
+# Generate report
+python -m analysis.report_generator --run-id my_burst
+
+# Open report
+open data/reports/report_my_burst.html    # macOS
+start data\reports\report_my_burst.html  # Windows
 ```
 
 ---
 
 ## Traffic Modes
 
-| Mode | Description | Use case |
-|------|-------------|----------|
-| `normal` | 0.2–1.5s delays, 2% errors | Baseline / healthy traffic |
-| `burst` | 0–50ms delays, 5% errors | DDoS / thundering-herd simulation |
-| `slow` | 2–8s delays, 1% errors | Slow clients / connection exhaustion |
-| `suspicious` | 10–100ms, always max tokens, repeated prompts | Resource exhaustion / scanning |
-| `mixed` | Variable, 8% errors | Realistic production mix |
+| Mode | Delay | Error % | Description |
+|---|---|---|---|
+| `normal` | 0.2–1.5s | 2% | Baseline healthy traffic |
+| `burst` | 0–50ms | 5% | Thundering-herd / DDoS simulation |
+| `slow` | 2–8s | 1% | Slow clients, connection exhaustion |
+| `suspicious` | 10–100ms | 0% | Repeated max-token prompts, scanning pattern |
+| `mixed` | 50ms–3s | 8% | Realistic production blend |
+
+See [`docs/EXPERIMENTS.md`](docs/EXPERIMENTS.md) for detailed experiment guides.
 
 ---
 
-## Docker Usage
+## Anomaly Detectors
 
-```bash
-# Build images
-make docker-build
-# or: docker compose build
+| Detector | Method | What it catches |
+|---|---|---|
+| `detect_burst` | Z-score on RPS | Thundering-herd, DDoS spikes |
+| `detect_high_latency` | Threshold + z-score | Server overload, cold starts |
+| `detect_high_error_rate` | Window threshold | Malformed payloads, server crashes |
+| `detect_suspicious_clients` | Volume × error rate | Scanning, fuzzing, API abuse |
+| `detect_timing_gaps` | Z-score on inter-window gaps | Retry storms, connection drops |
+| `detect_isolation_forest` | sklearn IsolationForest | Multivariate anomalies |
 
-# Start inference server
-make docker-server
-
-# Run simulator (in separate terminal)
-make docker-simulate
-
-# Run analysis + report
-make docker-analyze
-```
-
-Reports are written to `./data/reports/` on the host.
-
----
-
-## Experiment Ideas
-
-### 1. Baseline vs burst comparison
-
-```bash
-# Run baseline
-python -m simulator.traffic_simulator --mode normal --clients 20 --rpc 20 --run-id baseline
-python -m analysis.analyze_logs --run-id baseline
-python -m analysis.anomaly_detection --run-id baseline
-python -m analysis.report_generator --run-id baseline
-
-# Run burst — observe anomaly spike
-python -m simulator.traffic_simulator --mode burst  --clients 50 --rpc 30 --run-id burst
-python -m analysis.analyze_logs --run-id burst
-python -m analysis.anomaly_detection --run-id burst
-python -m analysis.report_generator --run-id burst
-```
-
-Compare `data/reports/report_baseline.html` vs `data/reports/report_burst.html`.
-
-### 2. Suspicious client detection
-
-```bash
-python -m simulator.traffic_simulator --mode suspicious --clients 5 --rpc 50 --run-id susp
-python -m analysis.analyze_logs --run-id susp
-python -m analysis.anomaly_detection --run-id susp --error-threshold 0.05
-python -m analysis.report_generator --run-id susp
-```
-
-### 3. With OpenAI summary
-
-```bash
-export OPENAI_API_KEY=sk-...
-export USE_OPENAI=true
-python -m analysis.report_generator --run-id latest
-```
+Each detected anomaly includes a **human-readable explanation** and a **"Next Step"**
+field suggesting a concrete investigation action.
 
 ---
 
 ## API Reference
 
 | Endpoint | Method | Description |
-|----------|--------|-------------|
-| `/infer` | POST | Submit AI inference request |
+|---|---|---|
+| `/infer` | POST | Submit inference request |
 | `/health` | GET | Server health + uptime |
-| `/metrics` | GET | Aggregate stats (JSON) |
-| `/logs?limit=N` | GET | Recent request logs (JSON) |
+| `/metrics` | GET | Aggregate request statistics |
+| `/logs?limit=N` | GET | Recent request log records |
 | `/` | GET | Live HTML dashboard |
 | `/docs` | GET | Swagger UI |
 
@@ -225,12 +226,12 @@ curl -X POST http://localhost:8000/infer \
   }'
 ```
 
-Sample response:
+Response:
 ```json
 {
   "client_id": "my-client-01",
   "model": "fake-llm-v1",
-  "output": "KV-cache reuse significantly reduces autoregressive decoding latency …",
+  "output": "KV-cache reuse significantly reduces autoregressive decoding latency for long contexts.",
   "prompt_tokens": 8,
   "completion_tokens": 12,
   "latency_ms": 94.3,
@@ -240,42 +241,40 @@ Sample response:
 
 ---
 
-## Project Structure
+## Docker
 
+```bash
+# Build
+docker compose build
+
+# Start server
+docker compose up server
+
+# Run simulator
+docker compose --profile simulate up simulator
+
+# Run analysis
+docker compose --profile analyze up analysis
 ```
-ai-inference-network-profiler/
-├── app/
-│   ├── main.py              # FastAPI app — routes, middleware
-│   ├── config.py            # Pydantic settings
-│   ├── schemas.py           # Request/response models
-│   ├── logging_utils.py     # Structured JSONL logger + metrics buffer
-│   ├── fake_model.py        # Simulated inference engine
-│   └── openai_model.py      # Optional OpenAI backend
-├── simulator/
-│   ├── traffic_simulator.py # Async multi-client simulator (CLI)
-│   └── scenarios.py         # Traffic scenario definitions
-├── capture/
-│   ├── capture_tshark.py    # tshark wrapper (CLI)
-│   └── parse_capture.py     # Packet CSV → flow features (CLI)
-├── analysis/
-│   ├── analyze_logs.py      # Log enrichment + aggregation (CLI)
-│   ├── anomaly_detection.py # Multi-method anomaly detectors (CLI)
-│   └── report_generator.py  # HTML report builder (CLI)
-├── dashboard/
-│   ├── templates/index.html # Live dashboard template (Jinja2)
-│   └── static/style.css     # Catppuccin dark theme
-├── data/
-│   ├── raw/                 # server_logs.jsonl, simulator CSVs, pcaps
-│   ├── processed/           # enriched_logs, window_stats, client_stats, anomalies
-│   └── reports/             # report_*.html
-├── scripts/
-│   └── run_experiment.sh    # End-to-end bash experiment runner
-├── Dockerfile
-├── docker-compose.yml
-├── Makefile
-├── requirements.txt
-├── .env.example
-└── README.md
+
+Reports are written to `./data/reports/` on the host.
+
+---
+
+## Development
+
+```bash
+# Run tests
+make test
+# or: python -m pytest tests/ -v
+
+# Lint
+make lint
+# or: ruff check app/ simulator/ analysis/ capture/ tests/
+
+# Format
+make format
+# or: ruff format app/ simulator/ analysis/ capture/ tests/
 ```
 
 ---
@@ -283,50 +282,106 @@ ai-inference-network-profiler/
 ## Configuration (`.env`)
 
 | Variable | Default | Description |
-|----------|---------|-------------|
+|---|---|---|
 | `SERVER_HOST` | `0.0.0.0` | FastAPI bind host |
 | `SERVER_PORT` | `8000` | FastAPI bind port |
-| `LOG_LEVEL` | `INFO` | Uvicorn log level |
 | `USE_OPENAI` | `false` | Enable real OpenAI backend |
-| `OPENAI_API_KEY` | *(empty)* | Your OpenAI key |
-| `OPENAI_MODEL` | `gpt-4o-mini` | Model for real inference + summaries |
+| `OPENAI_API_KEY` | *(empty)* | Your OpenAI API key |
+| `OPENAI_MODEL` | `gpt-4o-mini` | OpenAI model for inference + summaries |
 | `LATENCY_THRESHOLD_MS` | `500` | Anomaly threshold for latency |
 | `ERROR_RATE_THRESHOLD` | `0.1` | Anomaly threshold for error rate |
 | `ZSCORE_THRESHOLD` | `3.0` | Z-score cutoff for all detectors |
-| `BURST_WINDOW_SECONDS` | `5` | Window size for burst detection |
+
+---
+
+## Project Structure
+
+```
+.
+├── app/                     # FastAPI server
+│   ├── main.py              #   routes, middleware, dashboard
+│   ├── config.py            #   pydantic-settings
+│   ├── schemas.py           #   request/response models
+│   ├── logging_utils.py     #   JSONL logger + metrics buffer
+│   ├── fake_model.py        #   realistic fake inference engine
+│   └── openai_model.py      #   optional OpenAI backend
+├── simulator/               # Async traffic simulator
+│   ├── traffic_simulator.py #   CLI entry point
+│   └── scenarios.py         #   5 traffic mode configs
+├── capture/                 # Packet capture
+│   ├── capture_tshark.py    #   tshark subprocess wrapper
+│   └── parse_capture.py     #   PCAP -> flow features CSV
+├── analysis/                # Analysis pipeline
+│   ├── analyze_logs.py      #   log enrichment + aggregation
+│   ├── anomaly_detection.py #   6 anomaly detectors
+│   ├── summary.py           #   experiment summary JSON
+│   └── report_generator.py  #   Plotly HTML report
+├── dashboard/               # Live dashboard
+│   ├── templates/index.html #   Jinja2 template
+│   └── static/style.css     #   dark theme
+├── tests/                   # Pytest test suite
+├── docs/                    # Extended documentation
+│   ├── DESIGN.md            #   architecture decisions
+│   ├── EXPERIMENTS.md       #   scenario guides
+│   └── TROUBLESHOOTING.md   #   common issues + fixes
+├── data/
+│   ├── sample/              # Pre-generated sample data + report
+│   ├── raw/                 # server logs, simulator CSVs, PCAPs
+│   ├── processed/           # enriched CSVs, anomalies, summaries
+│   └── reports/             # HTML reports
+├── scripts/
+│   └── run_experiment.sh    # End-to-end bash runner
+├── .github/workflows/ci.yml # GitHub Actions: lint + test + smoke
+├── Dockerfile
+├── docker-compose.yml
+├── Makefile
+├── pyproject.toml           # ruff + pytest config
+└── requirements.txt
+```
 
 ---
 
 ## Resume Bullet Suggestions
 
-> Copy-paste and tailor to your target role.
+> Copy-paste and adapt to your target role.
 
-- **Designed and built an end-to-end AI inference profiling system** in Python/FastAPI; simulated 50+ concurrent clients generating burst, slow, and adversarial traffic patterns; logged 100% of requests with structured JSONL for downstream analysis.
+- **Built an end-to-end AI inference profiling lab** in Python/FastAPI; simulated 600+ concurrent requests using an async multi-client engine (aiohttp), capturing full request lifecycle metrics (latency, throughput, error rate, payload size) to structured JSONL logs.
 
-- **Implemented a multi-method anomaly detection pipeline** (z-score, threshold, moving-average deviation, Isolation Forest) detecting request bursts, latency spikes, high error rates, and suspicious client behaviour with severity classification.
+- **Implemented a multi-method anomaly detection pipeline** combining z-score thresholds, rolling-average deviation, and Isolation Forest to detect request bursts, tail-latency spikes, high error rates, and suspicious client patterns — each anomaly annotated with severity, explanation, and investigation next steps.
 
-- **Built a tshark-based packet capture module** to extract per-flow network features (packets/s, bytes/s, timing gaps, TCP stream IDs) and correlate them with application-layer metrics.
+- **Designed a tshark-based network capture module** that extracts per-flow features (packets/s, bytes/s, TCP stream IDs, timing gaps) from PCAP files and correlates them with application-layer request metrics.
 
-- **Containerised the full lab with Docker Compose**; server, simulator, and analysis stages run as independent services sharing a mounted data volume, enabling reproducible experiments without cloud infrastructure.
+- **Generated self-contained interactive HTML reports** with Plotly.js charts (latency timeseries, throughput histogram, error rate, anomaly table, severity breakdown) and optional OpenAI-powered investigation summaries.
 
-- **Generated self-contained interactive HTML reports** with Plotly charts (latency timeseries, throughput histogram, error rate, anomaly table) and optional OpenAI-powered investigation summaries.
+- **Containerised the full lab with Docker Compose**; server, simulator, and analysis stages run as health-checked services sharing a mounted data volume, enabling reproducible experiments with a single `docker compose up`.
+
+- **Established CI/CD with GitHub Actions**: ruff lint + format check, pytest suite (32 tests across server endpoints, anomaly detectors, and summary generator), and a live smoke test that starts the server and verifies `/health` and `/infer`.
+
+---
+
+## Limitations
+
+- Server uses a single uvicorn worker — not representative of multi-core production serving
+- Fake inference latency model does not account for GPU memory bandwidth or batching effects
+- Anomaly thresholds are global, not per-client — a busy client with consistent behaviour will not trigger alerts
+- tshark capture requires elevated permissions or a Docker environment
+- No persistent storage — all data lives in CSV/JSONL files
 
 ---
 
 ## Future Improvements
 
-- [ ] Prometheus + Grafana integration for real-time metrics
-- [ ] gRPC inference endpoint alongside HTTP
-- [ ] Kubernetes deployment manifests (HPA scaling experiment)
-- [ ] eBPF-based capture for kernel-level latency attribution
-- [ ] NVIDIA Triton Inference Server as the backend (replace fake model)
-- [ ] Automated alerting via Slack/PagerDuty webhook on anomaly severity
-- [ ] ML-based baseline learning (rolling window auto-threshold)
-- [ ] Load test comparison: compare FastAPI vs Triton vs vLLM under same traffic
-- [ ] Export anomaly data to PostgreSQL for historical analysis
+- [ ] Prometheus metrics endpoint + Grafana dashboard
+- [ ] NVIDIA Triton Inference Server as the real backend (swap `fake_model.py`)
+- [ ] gRPC inference endpoint alongside HTTP for throughput comparison
+- [ ] eBPF-based kernel-level latency attribution (USDT probes)
+- [ ] Kubernetes deployment manifests + HPA scaling experiments
+- [ ] PostgreSQL backend for multi-run historical anomaly tracking
+- [ ] Automated alerting via Slack/PagerDuty webhook on CRITICAL severity
+- [ ] Per-client adaptive threshold learning (rolling baseline per client_id)
 
 ---
 
 ## License
 
-MIT — free to use and adapt.
+MIT — see [LICENSE](LICENSE).

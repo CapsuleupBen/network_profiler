@@ -1,0 +1,71 @@
+{
+  "run_id": "burst_demo",
+  "generated_at": "2026-05-16T22:41:59Z",
+  "traffic_mode": "burst",
+  "requests": {
+    "total": 802,
+    "errors": 0,
+    "success_rate": 1.0,
+    "error_rate": 0.0
+  },
+  "latency_ms": {
+    "avg": 113.437,
+    "p95": 172.721,
+    "p99": 186.355,
+    "max": 206.821,
+    "min": 29.909
+  },
+  "throughput": {
+    "peak_rps": 96.0,
+    "avg_rps": 13.367
+  },
+  "anomalies": {
+    "total": 4,
+    "critical": 1,
+    "high": 1,
+    "medium": 1,
+    "low": 1,
+    "by_type": {
+      "request_burst": 2,
+      "multivariate_anomaly": 1,
+      "timing_gap": 1
+    }
+  },
+  "top_clients": [
+    {
+      "client_id": "bad",
+      "total_requests": 17,
+      "error_rate": 0.0,
+      "avg_latency_ms": 112.999,
+      "p95_latency_ms": 144.663
+    },
+    {
+      "client_id": "client-mixed-0011",
+      "total_requests": 16,
+      "error_rate": 0.0,
+      "avg_latency_ms": 111.82,
+      "p95_latency_ms": 185.703
+    },
+    {
+      "client_id": "client-mixed-0003",
+      "total_requests": 16,
+      "error_rate": 0.0,
+      "avg_latency_ms": 113.466,
+      "p95_latency_ms": 171.005
+    },
+    {
+      "client_id": "client-mixed-0012",
+      "total_requests": 16,
+      "error_rate": 0.0,
+      "avg_latency_ms": 112.263,
+      "p95_latency_ms": 147.034
+    },
+    {
+      "client_id": "client-burst-0030",
+      "total_requests": 15,
+      "error_rate": 0.0,
+      "avg_latency_ms": 129.978,
+      "p95_latency_ms": 171.492
+    }
+  ]
+}

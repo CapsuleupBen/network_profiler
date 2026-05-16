@@ -10,9 +10,7 @@ from __future__ import annotations
 import glob
 import json
 from pathlib import Path
-from typing import Optional
 
-import numpy as np
 import pandas as pd
 import typer
 
@@ -163,7 +161,7 @@ def main(
     server_log: Path = typer.Option(
         Path("data/raw/server_logs.jsonl"), "--server-log", "-s"
     ),
-    sim_csv: Optional[list[str]] = typer.Option(
+    sim_csv: list[str] | None = typer.Option(
         None, "--sim-csv", "-c", help="Glob patterns for simulator CSV files"
     ),
     window: float = typer.Option(5.0, "--window", "-w", help="Time-window seconds"),
