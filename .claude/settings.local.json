@@ -1,0 +1,14 @@
+{
+  "permissions": {
+    "allow": [
+      "PowerShell(if \\(-not $?\\) { \"Directory is empty or new\" })",
+      "Read(//c/Users/binya/.claude/projects/c--Users-binya-IdeaProjects-network-profiler/memory/**)",
+      "PowerShell(New-Item -ItemType Directory -Force \"c:\\\\Users\\\\binya\\\\IdeaProjects\\\\network_profiler\\\\tests\")",
+      "PowerShell(New-Item -ItemType Directory -Force \"c:\\\\Users\\\\binya\\\\IdeaProjects\\\\network_profiler\\\\docs\")",
+      "PowerShell(New-Item -ItemType Directory -Force \"c:\\\\Users\\\\binya\\\\IdeaProjects\\\\network_profiler\\\\.github\\\\workflows\")"
+    ],
+    "additionalDirectories": [
+      "c:\\Users\\binya\\.claude\\projects\\c--Users-binya-IdeaProjects-network-profiler\\memory"
+    ]
+  }
+}
